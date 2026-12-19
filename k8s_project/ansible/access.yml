@@ -38,6 +38,10 @@
         creates: "/root/{{ item }}.conf"
       loop: "{{ accounts }}"
       no_log: true
+    - name: Use the counter namespace by default
+      ansible.builtin.command: "kubectl --kubeconfig /root/{{ item }}.conf config set-context --current --namespace=counter"
+      loop: "{{ accounts }}"
+      changed_when: false
     - name: Read kubeconfigs into memory
       ansible.builtin.slurp:
         src: "/root/{{ item }}.conf"

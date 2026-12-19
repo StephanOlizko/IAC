@@ -4,6 +4,7 @@ all:
       hosts:
         ideapad:
           ansible_user: root
+          lan_ip: 192.168.1.100
 
     cluster:
       vars:

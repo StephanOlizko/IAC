@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: counter
+resources:
+  - db.yml
+  - backend.yml
+  - frontend.yml
+  - ingress.yml
+images:
+  - name: counter-backend
+    newTag: v1
+  - name: counter-frontend
+    newTag: v1

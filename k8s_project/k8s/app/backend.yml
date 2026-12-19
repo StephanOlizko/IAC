@@ -1,0 +1,51 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  selector:
+    app: counter-backend
+  ports:
+    - port: 5000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: counter-backend
+spec:
+  replicas: 2
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: counter-backend
+  template:
+    metadata:
+      labels:
+        app: counter-backend
+    spec:
+      containers:
+        - name: backend
+          image: counter-backend
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 5000
+          env:
+            - {name: DB_HOST, value: db}
+            - {name: DB_NAME, value: counter}
+            - {name: DB_USER, value: counter}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: counter-db, key: DB_PASSWORD}
+          readinessProbe:
+            httpGet: {path: /api/ready, port: 5000}
+          livenessProbe:
+            httpGet: {path: /api/health, port: 5000}
+          lifecycle:
+            preStop:
+              sleep: {seconds: 5}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {memory: 256Mi}

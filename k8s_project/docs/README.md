@@ -35,9 +35,9 @@ ssh developer@iac-worker1 kubectl auth can-i create deployments
 ssh developer@iac-worker2 docker version
 ```
 
-admin имеет cluster-admin. developer может читать список нод и менять ресурсы в default через роль edit. У обоих отдельные клиентские сертификаты. По требованию курса оба входят в группу docker на всех ВМ. Это дает фактический root на ВМ, включая control plane. Такое разделение ролей подходит только для доверенного учебного стенда.
+admin имеет cluster-admin. developer может читать список нод и менять ресурсы в namespace counter через роль edit. Этот namespace выбран в их kubeconfig по умолчанию. У обоих отдельные клиентские сертификаты. По требованию курса оба входят в группу docker на всех ВМ. Это дает фактический root на ВМ, включая control plane. Такое разделение ролей подходит только для доверенного учебного стенда.
 
-Приложения пока нет. При работе с образами учитывай, что у каждого worker свой локальный Docker. Образ, собранный на cp, сам по себе на worker не появится.
+[Counter](http://192.168.1.100:8080/) запущен в namespace counter. [Схема, API и rolling update](../app/README.md). У каждого worker свой локальный Docker, поэтому образы собираются на каждом воркере.
 
 ## Архитектура
 
@@ -65,7 +65,7 @@ ansible-playbook ansible/site.yml
 - [prepare.yml](../ansible/prepare.yml) ставит пакеты, проверяет SHA256 базового образа Ubuntu и создает пул iac-base. Для установки провайдера используется локальный доступ к Terraform Registry. Не изменяй базовый образ, пока от него зависят диски ВМ.
 - Terraform и state находятся на основном ноутбуке. Состояние хранится в `terraform/terraform.tfstate`. Сохрани резервную копию вне Git. На IdeaPad playbook prepare.yml устанавливает [модуль SELinux](../ansible/files/iac_libvirt.cil) для прямого подключения провайдера к libvirt по SSH.
 - Проверь группы через `ansible-inventory --graph`. Группа hypervisor содержит Lenovo. Для команд на ВМ используй группу cluster, например `ansible cluster -m ping`.
-- nodes.yml обновляет Ubuntu, устанавливает Docker, cri-dockerd и пакеты Kubernetes. cluster.yml настраивает ядро, пользователей, kubeadm init, Flannel и kubeadm join. access.yml проверяет готовность, назначает права и тестирует доступ.
+- nodes.yml обновляет Ubuntu, устанавливает Docker, cri-dockerd и пакеты Kubernetes. cluster.yml настраивает ядро, пользователей, kubeadm init, Flannel и kubeadm join. access.yml проверяет готовность, назначает права и тестирует доступ. app.yml разворачивает Counter и публикует его через HAProxy на IdeaPad.
 - Приватный SSH-ключ .local/node остается на управляющей машине. Сохрани его отдельно. Для новой рабочей копии восстанови ключ и .pub до запуска prepare.yml. При пересоздании ВМ проверь новый ключ хоста перед обновлением .local/known_hosts.
 - Срок действия клиентских сертификатов ограничен. Повторный запуск playbook сохраняет выданные сертификаты. Для изменения версии Kubernetes нужен отдельный процесс обновления kubeadm.
 
@@ -81,7 +81,7 @@ ssh admin@iac-worker2 'id; docker ps; kubectl get nodes'
 ansible-playbook ansible/site.yml
 ```
 
-В выводе get nodes ожидаются три Ready с docker в столбце CONTAINER-RUNTIME. В default пока нет приложения. Для отчета нужны скриншоты и отдельная версия инфраструктуры после развертывания приложения. Физический стенд локальный, соответствие формулировке про облако стоит согласовать с преподавателем.
+В выводе get nodes ожидаются три Ready с docker в столбце CONTAINER-RUNTIME. В counter работают пять подов приложения, в ingress-system два пода Traefik. Для отчета нужны скриншоты и отдельная версия инфраструктуры после развертывания приложения. Физический стенд локальный, соответствие формулировке про облако стоит согласовать с преподавателем.
 
 ## Хост Lenovo
 

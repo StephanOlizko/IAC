@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Счетчик</title>
+  <style>
+    body { font-family: system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; background: #f4f4f5; }
+    main { text-align: center; }
+    #value { font-size: 6rem; font-weight: 700; margin: 0 0 1rem; }
+    button { font-size: 1.25rem; padding: .75rem 2rem; border: 0; border-radius: .5rem; background: #2563eb; color: #fff; cursor: pointer; }
+    #source { color: #475569; min-height: 1.5em; font-family: monospace; }
+    button:disabled { opacity: .6; }
+  </style>
+</head>
+<body>
+  <main>
+    <p id="value">...</p>
+    <button id="btn">Нажми меня</button>
+    <p id="source" aria-live="polite"></p>
+  </main>
+  <script>
+    const value = document.getElementById("value");
+    const source = document.getElementById("source");
+    const btn = document.getElementById("btn");
+
+    async function request(method) {
+      btn.disabled = true;
+      try {
+        const res = await fetch("api/counter", { method });
+        if (!res.ok) throw new Error(res.status);
+        const data = await res.json();
+        value.textContent = data.value;
+        source.textContent = [data.version, data.instance].filter(Boolean).join(" / ");
+      } catch {
+        source.textContent = "Нет ответа. Обнови страницу для проверки значения.";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    btn.addEventListener("click", () => request("POST"));
+    request("GET");
+  </script>
+</body>
+</html>

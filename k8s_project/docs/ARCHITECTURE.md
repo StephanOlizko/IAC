@@ -6,6 +6,8 @@
 
 Для редактирования открой файл `cluster.excalidraw` в [Excalidraw](https://excalidraw.com/). После правок экспортируй SVG в `docs/cluster.svg`, чтобы обновить картинку в Markdown.
 
+[Приложение Counter и его публикация](../app/README.md)
+
 ## Откуда идут команды
 
 Все примеры запускаются на основном ноутбуке из `k8s_project`. Terraform работает на основном ноутбуке. На Lenovo запущены libvirt и три ВМ. На каждой ВМ свой Docker. Ansible устанавливает Kubernetes через kubeadm, подключает воркеры и настраивает доступ.
@@ -29,7 +31,7 @@ ssh admin@iac-cp kubectl get pods -A # SSH с правами admin
 
 [Terraform](../terraform/main.tf) читает YAML через `yamldecode` и объединяет хосты control и workers. Из имени хоста получается имя ВМ с префиксом iac-. Поля ansible_host, vcpu и ram_mib задают IP, число процессоров и память в МиБ. После правок сначала проверь план Terraform. Ansible сразу видит новый состав, даже если ВМ еще не созданы.
 
-[prepare.yml](../ansible/prepare.yml) готовит основной ноутбук и гипервизор. [site.yml](../ansible/site.yml) настраивает только ВМ кластера. Для работы с отдельной машиной используй SSH или Ansible.
+[prepare.yml](../ansible/prepare.yml) готовит основной ноутбук и гипервизор. [site.yml](../ansible/site.yml) настраивает ВМ кластера, разворачивает приложение и HAProxy на гипервизоре. Для работы с отдельной машиной используй SSH или Ansible.
 
 ```bash
 ansible-inventory --graph
