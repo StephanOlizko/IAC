@@ -7,16 +7,12 @@ terraform {
   }
 }
 provider "libvirt" {
-  uri = "qemu:///system"
+  uri = "qemu+ssh://root@ideapad/system"
 }
 
-variable "nodes" {
-  type = map(object({ ip = string, cpu = number, ram = number }))
-  default = {
-    cp      = { ip = "192.168.124.10", cpu = 2, ram = 3072 }
-    worker1 = { ip = "192.168.124.11", cpu = 2, ram = 3072 }
-    worker2 = { ip = "192.168.124.12", cpu = 2, ram = 3072 }
-  }
+locals {
+  groups = yamldecode(file("${path.module}/../ansible/inventory.yml")).all.children.cluster.children
+  nodes  = merge(local.groups.control.hosts, local.groups.workers.hosts)
 }
 
 resource "libvirt_network" "lab" {
@@ -35,7 +31,7 @@ resource "libvirt_pool" "lab" {
 }
 
 resource "libvirt_volume" "disk" {
-  for_each         = var.nodes
+  for_each         = local.nodes
   name             = "iac-${each.key}.qcow2"
   pool             = libvirt_pool.lab.name
   base_volume_pool = "iac-base"
@@ -45,7 +41,7 @@ resource "libvirt_volume" "disk" {
 }
 
 resource "libvirt_cloudinit_disk" "seed" {
-  for_each  = var.nodes
+  for_each  = local.nodes
   name      = "iac-${each.key}.iso"
   pool      = libvirt_pool.lab.name
   meta_data = yamlencode({ instance-id = "iac-${each.key}", local-hostname = "iac-${each.key}" })
@@ -57,10 +53,10 @@ resource "libvirt_cloudinit_disk" "seed" {
 }
 
 resource "libvirt_domain" "node" {
-  for_each  = var.nodes
+  for_each  = local.nodes
   name      = "iac-${each.key}"
-  memory    = each.value.ram
-  vcpu      = each.value.cpu
+  memory    = each.value.ram_mib
+  vcpu      = each.value.vcpu
   autostart = true
   cpu { mode = "host-passthrough" }
   cloudinit = libvirt_cloudinit_disk.seed[each.key].id
@@ -68,7 +64,7 @@ resource "libvirt_domain" "node" {
   network_interface {
     network_id = libvirt_network.lab.id
     hostname   = "iac-${each.key}"
-    addresses  = [each.value.ip]
+    addresses  = [each.value.ansible_host]
   }
   console {
     type        = "pty"
@@ -78,5 +74,5 @@ resource "libvirt_domain" "node" {
 }
 
 output "ips" {
-  value = { for k, n in var.nodes : k => n.ip }
+  value = { for k, n in local.nodes : k => n.ansible_host }
 }

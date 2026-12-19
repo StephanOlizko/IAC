@@ -1,5 +1,5 @@
 - name: Configure Kubernetes hosts
-  hosts: all
+  hosts: cluster
   become: true
   tasks:
     - name: Disable swap on reboot

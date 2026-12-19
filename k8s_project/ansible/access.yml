@@ -6,7 +6,7 @@
   tasks:
     - name: Check all expected nodes
       ansible.builtin.command: "kubectl wait --for=condition=Ready node/iac-{{ item }} --timeout=240s"
-      loop: "{{ groups['all'] }}"
+      loop: "{{ groups['cluster'] }}"
       changed_when: false
     - name: Mark worker roles for kubectl
       ansible.builtin.command: "kubectl label node iac-{{ item }} node-role.kubernetes.io/worker= --overwrite"
@@ -46,7 +46,7 @@
       no_log: true
 
 - name: Set up kubectl on each machine
-  hosts: all
+  hosts: cluster
   become: true
   tasks:
     - name: Install private kubeconfigs

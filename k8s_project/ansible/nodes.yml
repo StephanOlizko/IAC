@@ -1,5 +1,5 @@
 - name: Prepare Ubuntu nodes
-  hosts: all
+  hosts: cluster
   become: true
   gather_facts: false
   tasks:

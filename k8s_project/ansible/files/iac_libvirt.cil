@@ -1,0 +1,4 @@
+(allow sshd_session_t virt_var_run_t (sock_file (write)))
+(allow sshd_session_t virtproxyd_t (unix_stream_socket (connectto)))
+(allow virtproxyd_t sshd_session_t (dir (search)))
+(allow virtproxyd_t sshd_session_t (file (open read)))

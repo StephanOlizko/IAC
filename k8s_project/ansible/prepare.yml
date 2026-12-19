@@ -1,0 +1,152 @@
+- name: Prepare the workstation
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    project: "{{ playbook_dir }}/.."
+  tasks:
+    - name: Check for a local cloud-init ISO builder
+      ansible.builtin.shell: command -v mkisofs || command -v genisoimage
+      check_mode: false
+      changed_when: false
+    - name: Create private lab directory
+      ansible.builtin.file:
+        path: "{{ project }}/.local"
+        state: directory
+        mode: '0700'
+    - name: Check existing lab files
+      ansible.builtin.stat:
+        path: "{{ project }}/{{ item }}"
+      loop: [.local/node, .local/node.pub, terraform/terraform.tfstate]
+      register: lab
+    - name: Require the original key for an existing cluster
+      ansible.builtin.assert:
+        that: lab.results[0].stat.exists or not (lab.results[1].stat.exists or lab.results[2].stat.exists)
+        fail_msg: Restore .local/node before continuing
+    - name: Create the VM key on first install
+      ansible.builtin.command:
+        argv: [ssh-keygen, -q, -t, ed25519, -N, '', -C, iac-lab, -f, "{{ project }}/.local/node"]
+        creates: "{{ project }}/.local/node"
+    - name: Recover missing public key
+      when: lab.results[0].stat.exists and not lab.results[1].stat.exists
+      block:
+        - name: Read public key
+          ansible.builtin.command: "ssh-keygen -y -f {{ (project + '/.local/node') | quote }}"
+          changed_when: false
+          check_mode: false
+          register: public_key
+        - name: Save public key
+          ansible.builtin.copy:
+            dest: "{{ project }}/.local/node.pub"
+            content: "{{ public_key.stdout }}\n"
+            mode: '0644'
+- name: Prepare Fedora for KVM
+  hosts: hypervisor
+  gather_facts: false
+  vars:
+    base: /var/lib/libvirt/images/iac-base
+    image: noble-server-cloudimg-amd64.img
+    packages: [qemu-kvm, libvirt-daemon-kvm, libvirt-client, libvirt-daemon-config-network, cockpit-machines, policycoreutils]
+  tasks:
+    - name: Check Fedora packages
+      ansible.builtin.command: "rpm -q {{ packages | join(' ') }}"
+      register: installed
+      failed_when: installed.rc not in [0, 1]
+      changed_when: false
+      check_mode: false
+    - name: Install virtualization packages using Fedora DNF
+      ansible.builtin.command: "dnf -y install {{ packages | join(' ') }}"
+      when: installed.rc == 1
+    - name: Configure graceful shutdown unless already configured
+      ansible.builtin.copy:
+        dest: /etc/sysconfig/libvirt-guests
+        force: false
+        mode: '0644'
+        content: |
+          ON_SHUTDOWN=shutdown
+          SHUTDOWN_TIMEOUT=120
+          PARALLEL_SHUTDOWN=3
+    - name: Enable Cockpit and libvirt
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop:
+        - cockpit.socket
+        - virtqemud.socket
+        - virtnetworkd.socket
+        - virtstoraged.socket
+        - virtproxyd.socket
+        - virtqemud.service
+        - virtnetworkd.service
+        - virtstoraged.service
+        - libvirt-guests.service
+    - name: Store local libvirt policy on the hypervisor
+      ansible.builtin.file:
+        path: /root/iac-policy
+        state: directory
+        mode: '0700'
+    - name: Copy SELinux rules for the SSH transport
+      ansible.builtin.copy:
+        src: iac_libvirt.cil
+        dest: /root/iac-policy/iac_libvirt.cil
+        mode: '0600'
+      register: policy
+    - name: Check installed SELinux modules
+      ansible.builtin.command: semodule -l
+      check_mode: false
+      changed_when: false
+      register: modules
+    - name: Enable libvirt SSH transport in enforcing mode
+      ansible.builtin.command: semodule -i /root/iac-policy/iac_libvirt.cil
+      when: policy.changed or 'iac_libvirt' not in modules.stdout_lines
+    - name: Create base image directory
+      ansible.builtin.file:
+        path: "{{ base }}"
+        state: directory
+    - name: Check the shared backing file before using it
+      ansible.builtin.stat:
+        path: "{{ base }}/{{ image }}"
+        checksum_algorithm: sha256
+      register: backing
+    - name: Prepare verified base image
+      vars:
+        digest: 8b30889c4dd7210ebb9a875fb57ea0a678064afcbeea2c73fc921352dacf8757
+      block:
+        - name: Never overwrite a modified backing file
+          ansible.builtin.assert:
+            that: not backing.stat.exists or backing.stat.checksum == digest
+        - name: Download Ubuntu 24.04
+          ansible.builtin.get_url:
+            url: "https://cloud-images.ubuntu.com/noble/20261215/{{ image }}"
+            dest: "{{ base }}/{{ image }}"
+            checksum: "sha256:{{ digest }}"
+            mode: '0644'
+          when: not backing.stat.exists
+    - name: List defined pools
+      ansible.builtin.command: virsh pool-list --all --name
+      register: pools
+      changed_when: false
+      check_mode: false
+    - name: Define shared pool
+      ansible.builtin.command: "virsh pool-define-as iac-base dir --target {{ base }}"
+      when: "'iac-base' not in pools.stdout_lines"
+    - name: List active pools
+      ansible.builtin.command: virsh pool-list --name
+      register: active
+      changed_when: false
+      check_mode: false
+    - name: Start shared pool
+      ansible.builtin.command: virsh pool-start iac-base
+      when: "'iac-base' not in active.stdout_lines"
+    - name: List pools enabled at boot
+      ansible.builtin.command: virsh pool-list --all --autostart --name
+      register: enabled
+      changed_when: false
+      check_mode: false
+    - name: Enable shared pool at boot
+      ansible.builtin.command: virsh pool-autostart iac-base
+      when: "'iac-base' not in enabled.stdout_lines"
+    - name: Detect newly downloaded image
+      ansible.builtin.command: virsh pool-refresh iac-base
+      when: not backing.stat.exists
