@@ -1,0 +1,64 @@
+- name: Verify cluster and issue credentials
+  hosts: control
+  become: true
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  tasks:
+    - name: Check all expected nodes
+      ansible.builtin.command: "kubectl wait --for=condition=Ready node/iac-{{ item }} --timeout=240s"
+      loop: "{{ groups['all'] }}"
+      changed_when: false
+    - name: Mark worker roles for kubectl
+      ansible.builtin.command: "kubectl label node iac-{{ item }} node-role.kubernetes.io/worker= --overwrite"
+      loop: "{{ groups['workers'] }}"
+      register: labels
+      changed_when: "'not labeled' not in labels.stdout"
+    - name: Check Flannel
+      ansible.builtin.command: kubectl -n kube-flannel rollout status daemonset/kube-flannel-ds --timeout=180s
+      changed_when: false
+    - name: Check DNS deployment
+      ansible.builtin.command: kubectl -n kube-system rollout status deployment/coredns --timeout=180s
+      changed_when: false
+    - name: Copy role definitions
+      ansible.builtin.copy:
+        src: rbac.yml
+        dest: /root/rbac.yml
+        mode: '0644'
+    - name: Configure RBAC
+      ansible.builtin.command: kubectl apply -f /root/rbac.yml
+      register: rbac
+      changed_when: "'created' in rbac.stdout or 'configured' in rbac.stdout"
+    - name: Issue individual client certificates
+      ansible.builtin.shell: |
+        set -eu
+        umask 077
+        kubeadm kubeconfig user --config /root/kubeadm.yaml --client-name={{ item | quote }} > /root/{{ item }}.conf.tmp
+        mv /root/{{ item }}.conf.tmp /root/{{ item }}.conf
+      args:
+        creates: "/root/{{ item }}.conf"
+      loop: "{{ accounts }}"
+      no_log: true
+    - name: Read kubeconfigs into memory
+      ansible.builtin.slurp:
+        src: "/root/{{ item }}.conf"
+      loop: "{{ accounts }}"
+      register: credentials
+      no_log: true
+
+- name: Set up kubectl on each machine
+  hosts: all
+  become: true
+  tasks:
+    - name: Install private kubeconfigs
+      ansible.builtin.copy:
+        content: "{{ item.content | b64decode }}"
+        dest: "/home/{{ item.item }}/.kube/config"
+        owner: "{{ item.item }}"
+        group: "{{ item.item }}"
+        mode: '0600'
+      loop: "{{ hostvars['cp'].credentials.results }}"
+      no_log: true
+    - name: Check both tools as regular users
+      ansible.builtin.command: "runuser -u {{ item.0 }} -- {{ item.1 }}"
+      loop: "{{ accounts | product(['docker ps', 'kubectl get nodes', 'kubectl get pods']) | list }}"
+      changed_when: false

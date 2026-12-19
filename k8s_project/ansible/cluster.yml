@@ -1,0 +1,138 @@
+- name: Configure Kubernetes hosts
+  hosts: all
+  become: true
+  tasks:
+    - name: Disable swap on reboot
+      ansible.builtin.replace:
+        path: /etc/fstab
+        regexp: '^([^#].*\s+swap\s+.*)$'
+        replace: '# \1'
+    - name: Disable active swap
+      ansible.builtin.command: swapoff -a
+      when: ansible_facts.swaptotal_mb > 0
+    - name: Enable bridge filtering on boot
+      ansible.builtin.copy:
+        dest: /etc/modules-load.d/cluster.conf
+        content: "overlay\nbr_netfilter\n"
+        mode: '0644'
+    - name: Load modules
+      ansible.builtin.command: "modprobe {{ item }}"
+      loop: [overlay, br_netfilter]
+      changed_when: false
+    - name: Configure packet forwarding
+      ansible.builtin.copy:
+        dest: /etc/sysctl.d/99-cluster.conf
+        content: |
+          net.ipv4.ip_forward=1
+          net.bridge.bridge-nf-call-iptables=1
+          net.bridge.bridge-nf-call-ip6tables=1
+        mode: '0644'
+    - name: Apply networking
+      ansible.builtin.command: sysctl -p /etc/sysctl.d/99-cluster.conf
+      changed_when: false
+    - name: Configure Docker cgroups
+      ansible.builtin.copy:
+        dest: /etc/docker/daemon.json
+        content: |
+          {"exec-opts":["native.cgroupdriver=systemd"]}
+        mode: '0644'
+      register: docker_config
+    - name: Enable Docker
+      ansible.builtin.systemd_service:
+        name: docker
+        enabled: true
+        state: "{{ 'restarted' if docker_config.changed else 'started' }}"
+    - name: Enable runtime socket and kubelet
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: started
+        enabled: true
+      loop: [cri-docker.socket, kubelet]
+    - name: Select Docker for crictl
+      ansible.builtin.copy:
+        dest: /etc/crictl.yaml
+        content: "runtime-endpoint: {{ cri }}\n"
+        mode: '0644'
+    - name: Create lab users
+      ansible.builtin.user:
+        name: "{{ item }}"
+        groups: docker
+        append: true
+        shell: /bin/bash
+        create_home: true
+      loop: "{{ accounts }}"
+    - name: Create private directories
+      ansible.builtin.file:
+        path: "/home/{{ item.0 }}/{{ item.1 }}"
+        state: directory
+        owner: "{{ item.0 }}"
+        group: "{{ item.0 }}"
+        mode: '0700'
+      loop: "{{ accounts | product(['.ssh', '.kube']) | list }}"
+    - name: Authorize lab key
+      ansible.builtin.copy:
+        src: ../.local/node.pub
+        dest: "/home/{{ item }}/.ssh/authorized_keys"
+        owner: "{{ item }}"
+        group: "{{ item }}"
+        mode: '0600'
+      loop: "{{ accounts }}"
+
+- name: Bootstrap the control plane
+  hosts: control
+  become: true
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  tasks:
+    - name: Write kubeadm settings
+      ansible.builtin.copy:
+        dest: /root/kubeadm.yaml
+        mode: '0600'
+        content: |
+          apiVersion: kubeadm.k8s.io/v1beta4
+          kind: ClusterConfiguration
+          kubernetesVersion: v{{ k8s_version }}
+          controlPlaneEndpoint: "{{ ansible_host }}:6443"
+          networking:
+            podSubnet: 10.244.0.0/16
+          ---
+          apiVersion: kubeadm.k8s.io/v1beta4
+          kind: InitConfiguration
+          localAPIEndpoint:
+            advertiseAddress: "{{ ansible_host }}"
+          nodeRegistration:
+            criSocket: "{{ cri }}"
+    - name: Initialize cluster
+      ansible.builtin.command: kubeadm init --config /root/kubeadm.yaml --skip-token-print
+      args:
+        creates: /etc/kubernetes/admin.conf
+      no_log: true
+    - name: Download Flannel
+      ansible.builtin.get_url:
+        url: https://github.com/flannel-io/flannel/releases/download/v0.29.0/kube-flannel.yml
+        dest: /root/flannel.yaml
+        checksum: sha256:7d26cd507c544cadf9efc2f13f48e9820bc2e593cdd0ea3149f3649c50799b5e
+        mode: '0644'
+    - name: Apply CNI
+      ansible.builtin.command: kubectl apply -f /root/flannel.yaml
+      register: cni
+      changed_when: "'created' in cni.stdout or 'configured' in cni.stdout"
+
+- name: Join remaining nodes
+  hosts: workers
+  become: true
+  tasks:
+    - name: Check for kubelet credentials
+      ansible.builtin.stat:
+        path: /etc/kubernetes/kubelet.conf
+      register: kubelet
+    - name: Enroll new workers
+      when: not kubelet.stat.exists
+      no_log: true
+      block:
+        - name: Create temporary token
+          ansible.builtin.command: kubeadm token create --ttl 15m --print-join-command
+          delegate_to: cp
+          register: join
+        - name: Join with cri-dockerd
+          ansible.builtin.command: "{{ join.stdout }} --cri-socket {{ cri }}"

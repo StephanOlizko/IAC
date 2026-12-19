@@ -1,0 +1,4 @@
+k8s_version: "1.35.12"
+k8s_repo: "https://pkgs.k8s.io/core:/stable:/v{{ k8s_version.split('.')[:2] | join('.') }}/deb"
+cri: unix:///run/cri-dockerd.sock
+accounts: [admin, developer]

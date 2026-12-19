@@ -1,0 +1,9 @@
+.local/
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfplan
+*.retry
+*.pem
+*.key
+crash.log

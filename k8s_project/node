@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+node=${1:-cp}
+user=${2:-developer}
+shift $(( $# < 2 ? $# : 2 ))
+ip=$(awk -v host="$node" '$1 == host {split($2, a, "="); print a[2]}' .local/inventory)
+[[ -n "$ip" ]] || { echo "Unknown node: $node" >&2; exit 1; }
+exec ssh -J ideapad -i .local/node -o IdentitiesOnly=yes -o UserKnownHostsFile=.local/known_hosts -o StrictHostKeyChecking=accept-new "$user@$ip" "$@"

@@ -1,0 +1,55 @@
+- name: Prepare Ubuntu nodes
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 180
+    - name: Wait for first boot
+      ansible.builtin.command: cloud-init status --wait
+      changed_when: false
+    - name: Update Ubuntu packages
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+        upgrade: safe
+        lock_timeout: 240
+    - name: Install runtime and dependencies
+      ansible.builtin.apt:
+        name: [docker.io, conntrack, socat, ca-certificates, python3-debian, iptables, containernetworking-plugins]
+        lock_timeout: 180
+    - name: Fetch Kubernetes signing key
+      ansible.builtin.get_url:
+        url: "{{ k8s_repo }}/Release.key"
+        dest: /etc/apt/keyrings/kubernetes.asc
+        mode: '0644'
+        force: false
+    - name: Configure Kubernetes repository
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/kubernetes.list
+        content: "deb [signed-by=/etc/apt/keyrings/kubernetes.asc] {{ k8s_repo }}/ /\n"
+        mode: '0644'
+    - name: Install kubeadm, kubelet and kubectl
+      ansible.builtin.apt:
+        name:
+          - "kubeadm={{ k8s_version }}-1.1"
+          - "kubelet={{ k8s_version }}-1.1"
+          - "kubectl={{ k8s_version }}-1.1"
+          - cri-tools
+        update_cache: true
+        lock_timeout: 180
+    - name: Pin Kubernetes versions
+      ansible.builtin.dpkg_selections:
+        name: "{{ item }}"
+        selection: hold
+      loop: [kubelet, kubeadm, kubectl]
+    - name: Download cri-dockerd
+      ansible.builtin.get_url:
+        url: https://github.com/Mirantis/cri-dockerd/releases/download/v0.4.11/cri-dockerd_0.4.11.3-0.ubuntu-noble_amd64.deb
+        dest: /var/cache/apt/cri-dockerd.deb
+        checksum: sha256:71959d6f2261f58f294bbd25cb40218a7b5223f9849f778ec8b025c675e2aec3
+        mode: '0644'
+    - name: Install CRI adapter
+      ansible.builtin.apt:
+        deb: /var/cache/apt/cri-dockerd.deb
