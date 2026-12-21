@@ -9,11 +9,7 @@ all:
     cluster:
       vars:
         ansible_user: ubuntu
-        ansible_ssh_private_key_file: .local/node
-        ansible_ssh_common_args: >-
-          -o ProxyJump=ideapad -o IdentitiesOnly=yes
-          -o StrictHostKeyChecking=accept-new
-          -o UserKnownHostsFile=.local/known_hosts
+        ansible_ssh_common_args: -o ProxyJump=ideapad -o StrictHostKeyChecking=accept-new
       children:
         control:
           hosts:

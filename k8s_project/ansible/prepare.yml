@@ -2,44 +2,19 @@
   hosts: localhost
   connection: local
   gather_facts: false
-  vars:
-    project: "{{ playbook_dir }}/.."
   tasks:
     - name: Check for a local cloud-init ISO builder
       ansible.builtin.shell: command -v mkisofs || command -v genisoimage
       check_mode: false
       changed_when: false
-    - name: Create private lab directory
-      ansible.builtin.file:
-        path: "{{ project }}/.local"
-        state: directory
-        mode: '0700'
-    - name: Check existing lab files
+    - name: Check the SSH key used for the VMs
       ansible.builtin.stat:
-        path: "{{ project }}/{{ item }}"
-      loop: [.local/node, .local/node.pub, terraform/terraform.tfstate]
-      register: lab
-    - name: Require the original key for an existing cluster
+        path: ~/.ssh/id_ed25519.pub
+      register: key
+    - name: Require the SSH key
       ansible.builtin.assert:
-        that: lab.results[0].stat.exists or not (lab.results[1].stat.exists or lab.results[2].stat.exists)
-        fail_msg: Restore .local/node before continuing
-    - name: Create the VM key on first install
-      ansible.builtin.command:
-        argv: [ssh-keygen, -q, -t, ed25519, -N, '', -C, iac-lab, -f, "{{ project }}/.local/node"]
-        creates: "{{ project }}/.local/node"
-    - name: Recover missing public key
-      when: lab.results[0].stat.exists and not lab.results[1].stat.exists
-      block:
-        - name: Read public key
-          ansible.builtin.command: "ssh-keygen -y -f {{ (project + '/.local/node') | quote }}"
-          changed_when: false
-          check_mode: false
-          register: public_key
-        - name: Save public key
-          ansible.builtin.copy:
-            dest: "{{ project }}/.local/node.pub"
-            content: "{{ public_key.stdout }}\n"
-            mode: '0644'
+        that: key.stat.exists
+        fail_msg: Create a key with ssh-keygen -t ed25519
 - name: Prepare Fedora for KVM
   hosts: hypervisor
   gather_facts: false

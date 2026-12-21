@@ -18,7 +18,7 @@ cd ..
 
 ## Вход в готовый кластер
 
-На основном ноутбуке настроены SSH-алиасы iac-cp, iac-worker1 и iac-worker2. На другой машине при наличии ключа и доступа к Lenovo можно использовать `ssh -J ideapad -i .local/node -o UserKnownHostsFile=.local/known_hosts developer@192.168.124.10`.
+На основном ноутбуке настроены SSH-алиасы iac-cp, iac-worker1 и iac-worker2. На другой машине при наличии ключа и доступа к Lenovo можно использовать `ssh -J ideapad developer@192.168.124.10`.
 
 ```bash
 ssh developer@iac-cp
@@ -66,7 +66,7 @@ ansible-playbook ansible/site.yml
 - Terraform и state находятся на основном ноутбуке. Состояние хранится в `terraform/terraform.tfstate`. Сохрани резервную копию вне Git. На IdeaPad playbook prepare.yml устанавливает [модуль SELinux](../ansible/files/iac_libvirt.cil) для прямого подключения провайдера к libvirt по SSH.
 - Проверь группы через `ansible-inventory --graph`. Группа hypervisor содержит Lenovo. Для команд на ВМ используй группу cluster, например `ansible cluster -m ping`.
 - nodes.yml обновляет Ubuntu, устанавливает Docker, cri-dockerd и пакеты Kubernetes. cluster.yml настраивает ядро, пользователей, kubeadm init, Flannel и kubeadm join. access.yml проверяет готовность, назначает права и тестирует доступ. app.yml разворачивает Counter и публикует его через HAProxy на IdeaPad.
-- Приватный SSH-ключ .local/node остается на управляющей машине. Сохрани его отдельно. Для новой рабочей копии восстанови ключ и .pub до запуска prepare.yml. При пересоздании ВМ проверь новый ключ хоста перед обновлением .local/known_hosts.
+- Для входа на ВМ используется ключ ~/.ssh/id_ed25519. После пересоздания ВМ удали их старые ключи хостов: `ssh-keygen -R 192.168.124.10` и так же для остальных адресов.
 - Срок действия клиентских сертификатов ограничен. Повторный запуск playbook сохраняет выданные сертификаты. Для изменения версии Kubernetes нужен отдельный процесс обновления kubeadm.
 
 ## Проверка для защиты

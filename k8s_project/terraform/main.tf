@@ -46,7 +46,7 @@ resource "libvirt_cloudinit_disk" "seed" {
   pool      = libvirt_pool.lab.name
   meta_data = yamlencode({ instance-id = "iac-${each.key}", local-hostname = "iac-${each.key}" })
   user_data = "#cloud-config\n${yamlencode({
-    ssh_authorized_keys = [trimspace(file("${path.module}/../.local/node.pub"))]
+    ssh_authorized_keys = [trimspace(file(pathexpand("~/.ssh/id_ed25519.pub")))]
     ssh_pwauth          = false
     manage_etc_hosts    = true
   })}"
