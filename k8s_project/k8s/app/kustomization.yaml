@@ -8,6 +8,6 @@ resources:
   - ingress.yml
 images:
   - name: counter-backend
-    newTag: v1
+    newTag: v2
   - name: counter-frontend
-    newTag: v1
+    newTag: v2

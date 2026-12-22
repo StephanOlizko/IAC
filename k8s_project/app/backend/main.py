@@ -20,7 +20,7 @@ def counter(increment=False):
             connect_timeout=2,
         ) as conn, conn.cursor() as cur:
             if increment:
-                cur.execute("UPDATE counter SET value = value + 1 WHERE id = 1")
+                cur.execute("UPDATE counter SET value = value + 2 WHERE id = 1")
             cur.execute("SELECT value FROM counter WHERE id = 1")
             row = cur.fetchone()
             conn.commit()

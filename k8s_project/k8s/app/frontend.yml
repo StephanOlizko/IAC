@@ -28,7 +28,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: counter-frontend:v1
+          image: counter-frontend:v2
           imagePullPolicy: Never
           ports:
             - containerPort: 80

@@ -21,7 +21,7 @@ nodes = {
     role     = "worker"
     ip       = "192.168.124.12"
     mac      = "52:54:00:46:1E:C1"
-    vcpu     = "1"
+    vcpu     = "2"
     ram_mib  = "2048"
     disk_gib = "20"
   }

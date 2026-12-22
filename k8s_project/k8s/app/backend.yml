@@ -28,7 +28,7 @@ spec:
     spec:
       containers:
         - name: backend
-          image: counter-backend:v1
+          image: counter-backend:v2
           imagePullPolicy: Never
           ports:
             - containerPort: 5000

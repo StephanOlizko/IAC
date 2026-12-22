@@ -24,4 +24,4 @@ ThinkBook -> iac-worker1 или iac-worker2, TCP 30080
 
 - GET /api/health проверяет, что процесс жив. Используется в livenessProbe.
 - GET /api/ready проверяет доступ к MySQL. Используется в readinessProbe.
-- GET /api/counter возвращает значение, POST /api/counter увеличивает его на 1. Ответ содержит value, version и instance, по ним видно, какая реплика и версия ответила.
+- GET /api/counter возвращает значение, POST /api/counter увеличивает его на 2. Ответ содержит value, version и instance, по ним видно, какая реплика и версия ответила.

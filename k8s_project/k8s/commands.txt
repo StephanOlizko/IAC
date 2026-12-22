@@ -11,3 +11,10 @@ kubectl apply -f k8s/infra/traefik.yml
 kubectl apply -f k8s/app/ingress.yml
 kubectl get ingress -o wide
 curl http://192.168.124.10:30080
+
+tar -C app/backend -cf - . | ssh developer@192.168.124.11 docker build --build-arg APP_VERSION=v2 -t counter-backend:v2 -
+tar -C app/backend -cf - . | ssh developer@192.168.124.12 docker build --build-arg APP_VERSION=v2 -t counter-backend:v2 -
+tar -C app/frontend -cf - . | ssh developer@192.168.124.11 docker build --build-arg APP_VERSION=v2 -t counter-frontend:v2 -
+tar -C app/frontend -cf - . | ssh developer@192.168.124.12 docker build --build-arg APP_VERSION=v2 -t counter-frontend:v2 -
+kubectl apply -f k8s/app/backend.yml
+kubectl apply -f k8s/app/frontend.yml
