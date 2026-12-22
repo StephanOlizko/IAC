@@ -21,7 +21,7 @@
       changed_when: false
     - name: Copy role definitions
       ansible.builtin.copy:
-        src: rbac.yml
+        src: ../templates/rbac.yml
         dest: /root/rbac.yml
         mode: '0644'
     - name: Configure RBAC
@@ -59,10 +59,29 @@
         dest: "/home/{{ item.item }}/.kube/config"
         owner: "{{ item.item }}"
         group: "{{ item.item }}"
-        mode: '0600'
+        mode: '700'
       loop: "{{ hostvars['cp'].credentials.results }}"
       no_log: true
     - name: Check both tools as regular users
       ansible.builtin.command: "runuser -u {{ item.0 }} -- {{ item.1 }}"
       loop: "{{ accounts | product(['docker ps', 'kubectl get nodes', 'kubectl get pods']) | list }}"
+      changed_when: false
+
+- name: Set up kubectl on local machine
+  hosts: localhost
+  connection: local
+  become: false
+  tasks:
+    - name: Install private kubeconfigs
+      ansible.builtin.copy:
+        content: "{{ item.content | b64decode }}"
+        dest: "{{ playbook_dir }}/../../k8s/{{ item.item}}.conf"
+        mode: '0600'
+      loop: "{{ hostvars['cp'].credentials.results }}"
+      no_log: true
+    - name: Check both tools as regular users
+      ansible.builtin.command: > 
+        kubectl --kubeconfig={{ playbook_dir }}/../../k8s/{{ item.item}}.conf
+        get nodes
+      loop: "{{ accounts }}"
       changed_when: false

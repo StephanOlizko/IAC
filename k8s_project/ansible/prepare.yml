@@ -15,6 +15,15 @@
       ansible.builtin.assert:
         that: key.stat.exists
         fail_msg: Create a key with ssh-keygen -t ed25519
+    - name: Route workstation traffic to the VM network
+      ansible.builtin.command: ip route replace {{ vm_network }} via {{ lan_ip }}
+      vars:
+        vm_network: "{{ hostvars['ideapad'].vm_network }}"
+        lan_ip: "{{ hostvars['ideapad'].lan_ip }}"
+      become: true
+      when: "(vm_network ~ ' via ' ~ lan_ip) not in lookup('ansible.builtin.pipe', 'ip -4 route show')"
+      tags: lab_network
+
 - name: Prepare Fedora for KVM
   hosts: hypervisor
   gather_facts: false
@@ -63,7 +72,7 @@
         mode: '0700'
     - name: Copy SELinux rules for the SSH transport
       ansible.builtin.copy:
-        src: iac_libvirt.cil
+        src: templates/iac_libvirt.cil
         dest: /root/iac-policy/iac_libvirt.cil
         mode: '0600'
       register: policy

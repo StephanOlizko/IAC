@@ -7,3 +7,7 @@
 *.pem
 *.key
 crash.log
+!/terraform/terraform.tfvars
+/ansible/inventory/cluster.yml
+/k8s/*.conf
+/docs/task

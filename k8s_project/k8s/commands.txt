@@ -1,0 +1,13 @@
+tar -C app/backend -cf - . | ssh developer@192.168.124.11 docker build --build-arg APP_VERSION=v1 -t counter-backend:v1 -
+tar -C app/backend -cf - . | ssh developer@192.168.124.12 docker build --build-arg APP_VERSION=v1 -t counter-backend:v1 -
+tar -C app/frontend -cf - . | ssh developer@192.168.124.11 docker build --build-arg APP_VERSION=v1 -t counter-frontend:v1 -
+tar -C app/frontend -cf - . | ssh developer@192.168.124.12 docker build --build-arg APP_VERSION=v1 -t counter-frontend:v1 -
+kubectl apply -f k8s/app/frontend.yml
+kubectl apply -f k8s/infra/storage.yml
+kubectl apply -f k8s/app/db.yml
+kubectl apply -f k8s/app/backend.yml
+kubectl get storageclass,pv,pvc,service,deploy,rs,po -o wide
+kubectl apply -f k8s/infra/traefik.yml
+kubectl apply -f k8s/app/ingress.yml
+kubectl get ingress -o wide
+curl http://192.168.124.10:30080

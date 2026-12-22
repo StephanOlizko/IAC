@@ -1,4 +1,5 @@
 - import_playbook: nodes.yml
+- import_playbook: runtime.yml
 - import_playbook: cluster.yml
+- import_playbook: workers.yml
 - import_playbook: access.yml
-- import_playbook: app.yml

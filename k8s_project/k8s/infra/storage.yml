@@ -15,8 +15,9 @@ spec:
   accessModes: [ReadWriteOnce]
   persistentVolumeReclaimPolicy: Retain
   storageClassName: local
-  local:
+  hostPath:
     path: /srv/counter/mysql
+    type: DirectoryOrCreate
   nodeAffinity:
     required:
       nodeSelectorTerms:

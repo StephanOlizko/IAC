@@ -1,0 +1,18 @@
+- name: Join remaining nodes
+  hosts: workers
+  become: true
+  tasks:
+    - name: Check for kubelet credentials
+      ansible.builtin.stat:
+        path: /etc/kubernetes/kubelet.conf
+      register: kubelet
+    - name: Enroll new workers
+      when: not kubelet.stat.exists
+      no_log: true
+      block:
+        - name: Create temporary token
+          ansible.builtin.command: kubeadm token create --ttl 15m --print-join-command
+          delegate_to: cp
+          register: join
+        - name: Join with cri-dockerd
+          ansible.builtin.command: "{{ join.stdout }} --cri-socket {{ cri }}"

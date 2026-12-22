@@ -1,0 +1,8 @@
+ansible-playbook -K -l hypervisor,localhost ansible/prepare.yml
+ansible-playbook -l cluster ansible/k8s_setup/nodes.yml
+ansible-playbook -l cluster ansible/k8s_setup/runtime.yml
+ansible-playbook -l cluster ansible/k8s_setup/cluster.yml
+ansible-playbook -l cluster ansible/k8s_setup/workers.yml 
+ansible-playbook -l cluster,localhost ansible/k8s_setup/access.yml
+export KUBECONFIG=./k8s/admin.conf
+kubectl get nodes

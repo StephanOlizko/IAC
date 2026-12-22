@@ -1,0 +1,2 @@
+ansible_user: ubuntu
+ansible_ssh_common_args: -o ProxyJump=ideapad -o StrictHostKeyChecking=accept-new

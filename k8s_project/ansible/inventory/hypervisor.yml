@@ -1,0 +1,6 @@
+hypervisor:
+  hosts:
+    ideapad:
+      ansible_user: root
+      lan_ip: 192.168.1.100
+      vm_network: 192.168.124.0/24
